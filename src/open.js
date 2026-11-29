@@ -52,8 +52,8 @@ function openWindow(url, { size = [1440, 900] } = {}) {
   if (process.platform === 'win32') {
     const exe = WIN_PATHS().find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } });
     if (exe && detach(exe, flags)) return /msedge/i.test(exe) ? 'Microsoft Edge' : /brave/i.test(exe) ? 'Brave' : 'Google Chrome';
-    // start "" "url": the default browser
-    detach(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '""', url.replace(/&/g, '^&')]);
+    // The default browser. (Windows' own URL opener, so an & in the address can't confuse cmd.exe.)
+    detach('rundll32', ['url.dll,FileProtocolHandler', url]);
     return 'your browser';
   }
   for (const b of LINUX) { const f = which(b); if (f && detach(f, flags)) return b; }
