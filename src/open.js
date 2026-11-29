@@ -39,7 +39,7 @@ function detach(cmd, args) {
 
 /** Open url in an app window. Returns what it used ('Google Chrome', 'your browser'…). */
 function openWindow(url, { size = [1440, 900] } = {}) {
-  if (process.env.DICELINK_NO_BROWSER === '1') return 'nothing (DICELINK_NO_BROWSER is set)';
+  if (process.env.DICELINK_NO_BROWSER === '1') return null;
   const flags = ['--app=' + url, `--window-size=${size[0]},${size[1]}`, '--no-first-run', '--no-default-browser-check'];
   if (process.platform === 'darwin') {
     for (const name of MAC_APPS) {
