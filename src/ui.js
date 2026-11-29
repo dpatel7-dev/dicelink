@@ -1,7 +1,7 @@
 'use strict';
 // dicelink's screen in the terminal: your Dice PCs, which are on, and the keys to connect, wake or pair.
 // Like the rest of the suite: drawn with plain text and colour, light or dark to match pca's look
-// (press L in pca), and Pip, DiceLink's little helper, in the corner.
+// (press L in pca), and Ping, DiceLink's little helper, in the corner.
 
 const os = require('os');
 const A = require('./ansi');
@@ -12,11 +12,15 @@ const { Link } = require('./link');
 const S = require('./seal');
 const pkg = require('../package.json');
 
-const PIP = ['.......o........', '.......a........', '.......a........', '...WWWWWWWWWW...', '..WWWWWWWWWWWW..', '..WWkWWWWWWkWW..', '..WWWWWWWWWWWW..', '..WWWWWppWWWWW..',
-  '..WWWWWWWWWWWW..', '..WWbWWWWWWbWW..', '..WWWWWWWWWWWW..', '..sWWWWbWWWWWs..', '...ssssssssss...', '....dd....dd....'];
-const PIP_BLINK = Sprite.edit(PIP, { 5: '..WWWWWWWWWWWW..' });
-const PIP_SMALL = ['...o...', '...a...', '.WWWWW.', '.WkWkW.', '.WWpWW.', '.sWbWs.', '..d.d..'];
-const INK = { W: '#f4f6fb', s: '#c3cbdd', k: '#1d2433', p: '#ff7a8a', b: '#5a8dee', o: '#ffb347', a: '#8a94a8', d: '#5a6478' };
+// Ping, DiceLink's helper: a little die with an antenna (the same picture as in pca)
+const PIP = [
+  '............oo............', '............oo...b........', '.............s....b.......', '.......WWWWWWWWWWW..b.....', '......WWWWWWWWWWWWW..b....',
+  '......WWEEWWWWWEEWW..b....', '......WWEEWWWWWEEWW.b.....', '......WPWWWWmWWWWPW.......', '......WWWWWmmmWWWWW.......', '......WWWWWWWWWWWWW.......',
+  '......WWDWWWWWWWDWW.......', '......SWWWWWDWWWWWS.......', '.......SSSSSSSSSSS........', '........FF.....FF.........',
+].map((r) => r.slice(5, 23));
+const PIP_BLINK = Sprite.edit(PIP, { 5: PIP[4], 6: PIP[4] });
+const PIP_SMALL = ['.....o......', '.....s..b...', '..WWWWWW..b.', '..WEWWEW..b.', '..WWmmWW.b..', '..WDWWDW....', '..SSSSSS....', '...F..F.....'];
+const INK = { W: '#f4f6fb', S: '#c3cbdd', E: '#1d2433', P: '#ff8fa0', m: '#d4566a', D: '#5a8dee', o: '#ffb347', s: '#8a94a8', b: '#7cc4ff', F: '#5a6478' };
 const THEMES = {
   dark: { bg: '#10131b', fg: '#e9edf6', dim: '#8b94a8', line: '#3b4458', accent: '#8fb6ff', accent2: '#ffb347', ok: '#59d499', warn: '#ffc562', bad: '#ff6f7d' },
   light: { bg: '#f6f4ef', fg: '#1d2330', dim: '#5f6878', line: '#b5bdca', accent: '#2f5fc4', accent2: '#b85c00', ok: '#16834a', warn: '#9a6400', bad: '#c0283a' },

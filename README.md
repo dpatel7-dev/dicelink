@@ -6,7 +6,7 @@ keyboard and mouse work on the PC as if you were sitting at it.
 
 ```
 ╭─ dicelink 1.0.0 ───────────────────────────────────────╮
-│   (Pip)     YOUR DICE PCS                               │
+│   (Ping)     YOUR DICE PCS                               │
 │             › ● Living room PC   on now                 │
 │               ○ Desk PC          off or asleep          │
 │               + Pair a Dice PC                          │

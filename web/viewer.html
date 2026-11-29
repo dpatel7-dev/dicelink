@@ -58,7 +58,7 @@
   #wait { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; background: radial-gradient(70% 60% at 50% 40%, #182033, #07090e 70%); }
   body.live #wait { display: none; }
   .card { display: grid; justify-items: center; gap: 14px; text-align: center; max-width: 440px; padding: 24px; }
-  #pip { width: 112px; height: 112px; image-rendering: pixelated; }
+  #pip { width: 126px; height: 112px; image-rendering: pixelated; }
   .card h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.2px; }
   .card p { margin: 0; color: var(--dim); line-height: 1.5; }
   .steps { display: grid; gap: 7px; margin: 4px 0 0; padding: 0; list-style: none; text-align: left; font-size: 13.5px; }
@@ -111,7 +111,7 @@
 
 <div id="wait">
   <div class="card">
-    <canvas id="pip" width="16" height="16" aria-hidden="true"></canvas>
+    <canvas id="pip" width="18" height="16" aria-hidden="true"></canvas>
     <h1 id="title">Connecting to your Dice PC</h1>
     <p id="say">This takes a few seconds.</p>
     <ol class="steps">
@@ -135,12 +135,13 @@
   document.title = C.name + ' – DiceLink';
   $('title').textContent = 'Connecting to ' + C.name;
 
-  // Pip, DiceLink's little helper
+  // Ping, DiceLink's little helper
   (function () {
     var g = $('pip').getContext('2d');
-    var ART = ['.......o........', '.......a........', '.......a........', '...WWWWWWWWWW...', '..WWWWWWWWWWWW..', '..WWkWWWWWWkWW..', '..WWWWWWWWWWWW..', '..WWWWWppWWWWW..',
-      '..WWWWWWWWWWWW..', '..WWbWWWWWWbWW..', '..WWWWWWWWWWWW..', '..sWWWWbWWWWWs..', '...ssssssssss...', '....dd....dd....', '................', '................'];
-    var INK = { W: '#f4f6fb', s: '#c3cbdd', k: '#1d2433', p: '#ff7a8a', b: '#5a8dee', o: '#ffb347', a: '#8a94a8', d: '#5a6478' };
+    var ART = ['............oo............', '............oo...b........', '.............s....b.......', '.......WWWWWWWWWWW..b.....', '......WWWWWWWWWWWWW..b....',
+      '......WWEEWWWWWEEWW..b....', '......WWEEWWWWWEEWW.b.....', '......WPWWWWmWWWWPW.......', '......WWWWWmmmWWWWW.......', '......WWWWWWWWWWWWW.......',
+      '......WWDWWWWWWWDWW.......', '......SWWWWWDWWWWWS.......', '.......SSSSSSSSSSS........', '........FF.....FF.........'].map(function (r) { return r.slice(5, 23); });
+    var INK = { W: '#f4f6fb', S: '#c3cbdd', E: '#1d2433', P: '#ff8fa0', m: '#d4566a', D: '#5a8dee', o: '#ffb347', s: '#8a94a8', b: '#7cc4ff', F: '#5a6478' };
     ART.forEach(function (row, y) { row.split('').forEach(function (c, x) { if (INK[c]) { g.fillStyle = INK[c]; g.fillRect(x, y + 1, 1, 1); } }); });
   })();
 
