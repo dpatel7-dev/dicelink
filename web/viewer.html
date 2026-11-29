@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiceLink</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2' fill='%23f4f6fb'/%3E%3Ccircle cx='5.5' cy='7' r='1' fill='%231d2433'/%3E%3Ccircle cx='10.5' cy='7' r='1' fill='%231d2433'/%3E%3Crect x='7.5' y='0' width='1' height='3' fill='%238a94a8'/%3E%3Ccircle cx='8' cy='1' r='1.2' fill='%23ffb347'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #eef1f8; --dim: #9aa3b8; --glass: rgba(22, 26, 38, .58); --edge: rgba(255, 255, 255, .14); --hi: rgba(255, 255, 255, .22);
+    --go: #59d499; --warn: #ffc562; --bad: #ff6f7d; --accent: #8fb6ff; --sun: #ffb347;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #07090e; color: var(--ink); overflow: hidden; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Inter, Roboto, Ubuntu, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* the picture */
+  #screen { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; outline: none; }
+  body.live #screen { cursor: default; }
+  body.hide-pointer #screen { cursor: none; }
+
+  /* the bar along the top: liquid glass, out of the way until you need it */
+  #bar { position: fixed; top: 10px; left: 50%; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; border-radius: 16px;
+    background: var(--glass); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 1px var(--edge), 0 14px 40px -16px rgba(0, 0, 0, .7); transition: opacity .25s, translate .25s; }
+  body.live.quiet #bar:not(:hover):not(:focus-within) { opacity: 0; translate: -50% -16px; pointer-events: none; }
+  #peek { position: fixed; top: 0; left: 30%; right: 30%; height: 14px; z-index: 4; }
+  .who { display: flex; align-items: center; gap: 8px; padding-right: 8px; white-space: nowrap; }
+  .who b { font-weight: 650; letter-spacing: .1px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); }
+  body.live .dot { background: var(--go); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 25%, transparent); }
+  .meter { display: flex; gap: 10px; padding: 0 10px; border-left: 1px solid var(--edge); color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meter span b { color: var(--ink); font-weight: 600; }
+  .meter .relay { color: var(--warn); }
+  .seg { display: flex; padding: 2px; border-radius: 10px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px var(--edge); }
+  .seg button { padding: 4px 10px; border-radius: 8px; color: var(--dim); font-size: 12.5px; font-weight: 600; }
+  .seg button[aria-pressed="true"] { color: #0b0f18; background: var(--ink); }
+  .tool { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 9px; color: var(--ink); }
+  .tool:hover, .tool[aria-expanded="true"] { background: rgba(255, 255, 255, .1); }
+  .tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tool.end { color: var(--bad); }
+  .tool.end:hover { background: color-mix(in srgb, var(--bad) 18%, transparent); }
+  .sep { width: 1px; height: 20px; background: var(--edge); margin: 0 4px; }
+
+  /* the keys menu */
+  #keys { position: fixed; z-index: 6; min-width: 230px; padding: 6px; border-radius: 14px; background: rgba(24, 28, 40, .86); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 1px var(--edge), 0 18px 50px -18px rgba(0, 0, 0, .8); }
+  #keys[hidden] { display: none; }
+  #keys button { display: flex; justify-content: space-between; gap: 18px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; }
+  #keys button:hover, #keys button:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+  #keys kbd { color: var(--dim); font: 12px ui-monospace, Menlo, Consolas, monospace; }
+  #keys hr { border: 0; height: 1px; background: var(--edge); margin: 5px 4px; }
+  #keys label { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; cursor: pointer; }
+
+  /* before it's connected, and when it isn't */
+  #wait { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; background: radial-gradient(70% 60% at 50% 40%, #182033, #07090e 70%); }
+  body.live #wait { display: none; }
+  .card { display: grid; justify-items: center; gap: 14px; text-align: center; max-width: 440px; padding: 24px; }
+  #pip { width: 112px; height: 112px; image-rendering: pixelated; }
+  .card h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.2px; }
+  .card p { margin: 0; color: var(--dim); line-height: 1.5; }
+  .steps { display: grid; gap: 7px; margin: 4px 0 0; padding: 0; list-style: none; text-align: left; font-size: 13.5px; }
+  .steps li { display: flex; gap: 10px; align-items: center; color: var(--dim); }
+  .steps li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; flex: none; }
+  .steps li.on { color: var(--ink); } .steps li.on::before { background: var(--warn); box-shadow: none; animation: pulse 1.2s ease-in-out infinite; }
+  .steps li.done { color: var(--ink); } .steps li.done::before { background: var(--go); box-shadow: none; }
+  .steps li.bad::before { background: var(--bad); box-shadow: none; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .again { margin-top: 6px; padding: 9px 18px; border-radius: 12px; background: var(--ink); color: #0b0f18; font-weight: 700; }
+  .again[hidden] { display: none; }
+
+  #toast { position: fixed; bottom: 22px; left: 50%; translate: -50% 0; z-index: 7; padding: 9px 14px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13.5px; }
+  #toast[hidden] { display: none; }
+  @media (max-width: 760px) { .meter { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #bar { transition: none; } .steps li.on::before { animation: none; } }
+</style>
+</head>
+<body>
+<video id="screen" tabindex="0" playsinline autoplay muted aria-label="Your Dice PC's screen. Click it, then everything you type goes to the PC."></video>
+<div id="peek" aria-hidden="true"></div>
+
+<div id="bar" role="toolbar" aria-label="DiceLink">
+  <div class="who"><span class="dot"></span><b id="name">Dice PC</b></div>
+  <div class="meter" aria-live="off"><span><b id="fps">–</b> fps</span><span><b id="mbps">–</b> Mb/s</span><span><b id="ping">–</b> ms</span><span id="via" class="relay" hidden>via relay</span></div>
+  <div class="seg" role="group" aria-label="Picture">
+    <button data-q="sharp" title="Sharpest text and detail (more data)">Sharp</button>
+    <button data-q="smooth" title="Smoothest movement, for videos and games">Smooth</button>
+    <button data-q="saver" title="Less data, for slow connections">Saver</button>
+  </div>
+  <span class="sep"></span>
+  <button class="tool" id="keysBtn" aria-haspopup="menu" aria-expanded="false" title="Special keys"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></svg></button>
+  <button class="tool" id="soundBtn" aria-pressed="false" title="Sound from the PC"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="waves" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" opacity=".35"/></svg></button>
+  <button class="tool" id="fullBtn" title="Full screen (F11)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="tool end" id="endBtn" title="Disconnect"><svg viewBox="0 0 24 24"><path d="M5 14.5c4.2-4 9.8-4 14 0l-1.8 2.3-3-1.2v-2.4a8 8 0 0 0-4.4 0v2.4l-3 1.2z"/></svg></button>
+</div>
+
+<div id="keys" role="menu" hidden>
+  <button role="menuitem" data-combo="MetaLeft">Super (the Dice key) <kbd>⊞</kbd></button>
+  <button role="menuitem" data-combo="AltLeft+Tab">Switch apps <kbd>Alt Tab</kbd></button>
+  <button role="menuitem" data-combo="Escape">Escape <kbd>Esc</kbd></button>
+  <button role="menuitem" data-combo="ControlLeft+AltLeft+KeyT">Terminal <kbd>Ctrl Alt T</kbd></button>
+  <button role="menuitem" data-combo="ControlLeft+Digit1">Dice menu <kbd>Ctrl 1</kbd></button>
+  <button role="menuitem" data-combo="F11">Full screen on the PC <kbd>F11</kbd></button>
+  <hr>
+  <button role="menuitem" id="typeBtn">Type some text on the PC… <kbd></kbd></button>
+  <hr>
+  <label id="macRow" hidden><span>⌘ works as Ctrl</span><input type="checkbox" id="macKeys" checked></label>
+</div>
+
+<div id="wait">
+  <div class="card">
+    <canvas id="pip" width="16" height="16" aria-hidden="true"></canvas>
+    <h1 id="title">Connecting to your Dice PC</h1>
+    <p id="say">This takes a few seconds.</p>
+    <ol class="steps">
+      <li id="s1" class="on">Finding the PC</li>
+      <li id="s2">Saying hello, sealed with your pairing code</li>
+      <li id="s3">Opening a direct line for the picture</li>
+    </ol>
+    <button class="again" id="again" hidden>Try again</button>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var C = __CONFIG__;
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('screen'), pc = null, inCh = null, mvCh = null, live = false, quality = C.quality || 'sharp';
+  var isMac = /Mac|iPhone|iPad/.test(navigator.platform) || C.platform === 'darwin';
+  $('name').textContent = C.name;
+  document.title = C.name + ' – DiceLink';
+  $('title').textContent = 'Connecting to ' + C.name;
+
+  // Pip, DiceLink's little helper
+  (function () {
+    var g = $('pip').getContext('2d');
+    var ART = ['.......o........', '.......a........', '.......a........', '...WWWWWWWWWW...', '..WWWWWWWWWWWW..', '..WWkWWWWWWkWW..', '..WWWWWWWWWWWW..', '..WWWWWppWWWWW..',
+      '..WWWWWWWWWWWW..', '..WWbWWWWWWbWW..', '..WWWWWWWWWWWW..', '..sWWWWbWWWWWs..', '...ssssssssss...', '....dd....dd....', '................', '................'];
+    var INK = { W: '#f4f6fb', s: '#c3cbdd', k: '#1d2433', p: '#ff7a8a', b: '#5a8dee', o: '#ffb347', a: '#8a94a8', d: '#5a6478' };
+    ART.forEach(function (row, y) { row.split('').forEach(function (c, x) { if (INK[c]) { g.fillStyle = INK[c]; g.fillRect(x, y + 1, 1, 1); } }); });
+  })();
+
+  function step(n, cls) { ['s1', 's2', 's3'].forEach(function (id, i) { var li = $(id); li.className = i + 1 < n ? 'done' : i + 1 === n ? (cls || 'on') : ''; }); }
+  function fail(title, why) {
+    live = false; document.body.classList.remove('live');
+    $('title').textContent = title; $('say').textContent = why || '';
+    var on = document.querySelector('.steps li.on'); if (on) on.className = 'bad';
+    $('again').hidden = false;
+    tell('state', { state: 'failed', why: why });
+  }
+  function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2600); }
+  function api(route, body) {
+    return fetch('api/' + route, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function tell(route, body) { try { navigator.sendBeacon('api/' + route, new Blob([JSON.stringify(body || {})], { type: 'application/json' })); } catch (e) { api(route, body).catch(function () {}); } }
+
+  // ---- connecting ----
+  function waitIce(p) {
+    return new Promise(function (ok) {
+      if (p.iceGatheringState === 'complete') return ok();
+      var t = setTimeout(ok, 3500);
+      p.addEventListener('icegatheringstatechange', function () { if (p.iceGatheringState === 'complete') { clearTimeout(t); ok(); } });
+    });
+  }
+  function connect() {
+    $('again').hidden = true; step(1);
+    $('title').textContent = 'Connecting to ' + C.name; $('say').textContent = 'This takes a few seconds.';
+    api('hello').then(function (h) {
+      pc = new RTCPeerConnection({ iceServers: h.ice || [], bundlePolicy: 'max-bundle' });
+      var vt = pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      // the codecs that look best for what you picked go first
+      try {
+        var caps = RTCRtpReceiver.getCapabilities('video').codecs, order = quality === 'smooth' ? ['video/H264', 'video/VP8', 'video/VP9', 'video/AV1'] : ['video/VP9', 'video/AV1', 'video/H264', 'video/VP8'];
+        var pick = caps.slice().sort(function (a, b) { var x = order.indexOf(a.mimeType), y = order.indexOf(b.mimeType); return (x < 0 ? 9 : x) - (y < 0 ? 9 : y); });
+        if (vt.setCodecPreferences) vt.setCodecPreferences(pick);
+      } catch (e) { /* the browser picks */ }
+      inCh = pc.createDataChannel('in', { ordered: true });
+      mvCh = pc.createDataChannel('mv', { ordered: false, maxRetransmits: 0 });
+      inCh.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'bye') fail('The PC ended it', m.why || 'DiceLink was turned off on the PC, or someone there pressed Disconnect.'); if (m.t === 'note') toast(m.text); };
+      pc.ontrack = function (e) {
+        if (e.track.kind === 'video') { video.srcObject = e.streams[0] || new MediaStream([e.track]); }
+        else if (video.srcObject && video.srcObject.getAudioTracks().indexOf(e.track) < 0) video.srcObject.addTrack(e.track);
+        try { e.receiver.playoutDelayHint = 0; e.receiver.jitterBufferTarget = 0; } catch (x) { /* older browsers */ }
+      };
+      pc.onconnectionstatechange = function () {
+        var s = pc.connectionState;
+        if (s === 'connected') { step(4); live = true; document.body.classList.add('live'); quietSoon(); video.focus(); tell('state', { state: 'connected' }); stats(); }
+        if (s === 'failed') fail('The line dropped', 'The connection to ' + C.name + ' was lost. Check your internet, then try again.');
+        if (s === 'disconnected') toast('Connection is shaky…');
+      };
+      return pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return waitIce(pc); }).then(function () {
+        step(2);
+        return api('offer', { sdp: pc.localDescription.sdp, screen: [screen.width * devicePixelRatio, screen.height * devicePixelRatio] });
+      }).then(function (r) {
+        if (!r.ok) return fail('Couldn\'t connect', r.error);
+        step(3);
+        if (r.name) $('name').textContent = r.name;
+        return pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
+      });
+    }).catch(function (e) { fail('Couldn\'t connect', String(e && e.message || e)); });
+  }
+  $('again').onclick = function () { try { if (pc) pc.close(); } catch (e) { /* gone */ } connect(); };
+
+  // ---- how it's going ----
+  var last = null;
+  function stats() {
+    if (!pc || !live) return;
+    pc.getStats().then(function (r) {
+      var v = null, pair = null, cands = {};
+      r.forEach(function (s) {
+        if (s.type === 'inbound-rtp' && s.kind === 'video') v = s;
+        if (s.type === 'candidate-pair' && (s.nominated || s.selected) && s.state === 'succeeded') pair = s;
+        if (s.type === 'local-candidate' || s.type === 'remote-candidate') cands[s.id] = s;
+      });
+      if (v) {
+        $('fps').textContent = v.framesPerSecond != null ? Math.round(v.framesPerSecond) : '–';
+        if (last) { var mb = ((v.bytesReceived - last.bytes) * 8) / ((v.timestamp - last.at) / 1000) / 1e6; $('mbps').textContent = mb >= 10 ? Math.round(mb) : mb.toFixed(1); }
+        last = { bytes: v.bytesReceived, at: v.timestamp };
+      }
+      if (pair) {
+        if (pair.currentRoundTripTime != null) $('ping').textContent = Math.round(pair.currentRoundTripTime * 1000);
+        var lc = cands[pair.localCandidateId], rc = cands[pair.remoteCandidateId];
+        $('via').hidden = !((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay'));
+      }
+    }).catch(function () {}).then(function () { setTimeout(stats, 1000); });
+  }
+
+  // ---- the bar: out of the way until the pointer goes to the top ----
+  var quietT = 0;
+  function quietSoon() { document.body.classList.remove('quiet'); clearTimeout(quietT); quietT = setTimeout(function () { if ($('keys').hidden) document.body.classList.add('quiet'); }, 2500); }
+  $('peek').addEventListener('pointerenter', quietSoon);
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.setAttribute('aria-pressed', String(b.dataset.q === quality));
+    b.onclick = function () {
+      quality = b.dataset.q;
+      document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      send(inCh, { t: 'q', q: quality }); api('quality', { quality: quality }).catch(function () {});
+      toast({ sharp: 'Sharp: the clearest text', smooth: 'Smooth: the most frames', saver: 'Saver: less data' }[quality]);
+      video.focus();
+    };
+  });
+  $('soundBtn').onclick = function () { video.muted = !video.muted; $('soundBtn').setAttribute('aria-pressed', String(!video.muted)); $('waves').setAttribute('opacity', video.muted ? '.35' : '1'); video.focus(); };
+  $('fullBtn').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); };
+  document.addEventListener('fullscreenchange', function () {
+    // in full screen, keys like Esc and Ctrl+W go to the PC too (Chrome and Edge)
+    try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(); else if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch (e) { /* not here */ }
+  });
+  $('endBtn').onclick = function () { bye(); fail('Disconnected', 'You ended it. Close this window, or try again.'); $('title').textContent = 'Disconnected'; };
+  var keysMenu = $('keys');
+  $('keysBtn').onclick = function () {
+    var open = keysMenu.hidden;
+    keysMenu.hidden = !open; $('keysBtn').setAttribute('aria-expanded', String(open));
+    if (open) { var r = $('keysBtn').getBoundingClientRect(); keysMenu.style.left = Math.min(innerWidth - 250, r.left - 90) + 'px'; keysMenu.style.top = (r.bottom + 8) + 'px'; keysMenu.querySelector('button').focus(); }
+  };
+  $('macRow').hidden = !isMac;
+  keysMenu.querySelectorAll('[data-combo]').forEach(function (b) {
+    b.onclick = function () {
+      var keys = b.dataset.combo.split('+');
+      keys.forEach(function (k) { send(inCh, { t: 'k', c: k, d: 1 }); });
+      keys.slice().reverse().forEach(function (k) { send(inCh, { t: 'k', c: k, d: 0 }); });
+      keysMenu.hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false'); video.focus();
+    };
+  });
+  $('typeBtn').onclick = function () {
+    keysMenu.hidden = true;
+    var s = prompt('Type it here, and DiceLink types it on ' + C.name + ':');
+    if (s) send(inCh, { t: 'txt', s: s.slice(0, 2000) });
+    video.focus();
+  };
+  document.addEventListener('pointerdown', function (e) { if (!keysMenu.hidden && !keysMenu.contains(e.target) && e.target !== $('keysBtn') && !$('keysBtn').contains(e.target)) { keysMenu.hidden = true; $('keysBtn').setAttribute('aria-expanded', 'false'); } });
+
+  // ---- your mouse and keys, to the PC ----
+  function send(ch, m) { if (ch && ch.readyState === 'open') ch.send(JSON.stringify(m)); }
+  function where(e) {
+    var r = video.getBoundingClientRect(), vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+    var s = Math.min(r.width / vw, r.height / vh), w = vw * s, h = vh * s, x0 = r.left + (r.width - w) / 2, y0 = r.top + (r.height - h) / 2;
+    var x = (e.clientX - x0) / w, y = (e.clientY - y0) / h;
+    return { x: Math.round(Math.max(0, Math.min(1, x)) * 10000) / 10000, y: Math.round(Math.max(0, Math.min(1, y)) * 10000) / 10000, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 };
+  }
+  var moveQ = null;
+  video.addEventListener('pointermove', function (e) {
+    if (!live) return;
+    var p = where(e);
+    if (!moveQ) requestAnimationFrame(function () { send(mvCh, { t: 'm', x: moveQ.x, y: moveQ.y }); moveQ = null; });
+    moveQ = p;
+    if (e.clientY < 12) quietSoon();
+  });
+  video.addEventListener('pointerdown', function (e) {
+    if (!live) return;
+    video.focus();
+    if (video.muted && !$('soundBtn').dataset.asked) { $('soundBtn').dataset.asked = '1'; video.muted = false; $('soundBtn').setAttribute('aria-pressed', 'true'); $('waves').setAttribute('opacity', '1'); }
+    var p = where(e); if (!p.inside) return;
+    e.preventDefault(); video.setPointerCapture(e.pointerId);
+    send(inCh, { t: 'b', b: e.button === 2 ? 2 : e.button === 1 ? 1 : 0, d: 1, x: p.x, y: p.y });
+  });
+  video.addEventListener('pointerup', function (e) { if (!live) return; var p = where(e); send(inCh, { t: 'b', b: e.button === 2 ? 2 : e.button === 1 ? 1 : 0, d: 0, x: p.x, y: p.y }); });
+  video.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  video.addEventListener('wheel', function (e) {
+    if (!live) return;
+    e.preventDefault();
+    var k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;
+    send(inCh, { t: 'w', dx: Math.round(e.deltaX * k), dy: Math.round(e.deltaY * k) });
+  }, { passive: false });
+  var down = {};
+  function key(e, d) {
+    if (!live || document.activeElement !== video) return;
+    var c = e.code;
+    if (!c) return;
+    if (isMac && $('macKeys').checked && (c === 'MetaLeft' || c === 'MetaRight')) c = c === 'MetaLeft' ? 'ControlLeft' : 'ControlRight';
+    e.preventDefault();
+    if (d) { if (down[c] && e.repeat) { send(inCh, { t: 'k', c: c, d: 2 }); return; } down[c] = 1; } else delete down[c];
+    send(inCh, { t: 'k', c: c, d: d ? 1 : 0 });
+  }
+  video.addEventListener('keydown', function (e) { key(e, true); });
+  video.addEventListener('keyup', function (e) { key(e, false); });
+  // leaving the window lets go of every key (so nothing stays held down on the PC)
+  function letGo() { Object.keys(down).forEach(function (c) { send(inCh, { t: 'k', c: c, d: 0 }); }); down = {}; }
+  window.addEventListener('blur', letGo);
+  video.addEventListener('blur', letGo);
+
+  function bye() { letGo(); send(inCh, { t: 'bye' }); tell('bye'); live = false; try { if (pc) pc.close(); } catch (e) { /* gone */ } }
+  window.addEventListener('pagehide', bye);
+  connect();
+})();
+</script>
+</body>
+</html>
