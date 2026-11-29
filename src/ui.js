@@ -173,8 +173,8 @@ class UI {
     const pad = (s, w) => s + ' '.repeat(Math.max(0, w - A.width(A.strip(s))));
     const row = (s) => lines.push(this.p('│', t.line) + ' ' + pad(s, W - 3) + this.p('│', t.line));
     const title = ' ' + this.p('dicelink', t.accent, { bold: true }) + ' ' + this.p(pkg.version, t.dim) + ' ';
-    lines.push(this.p('╭─', t.line) + title + this.p('─'.repeat(Math.max(0, W - 4 - A.width(A.strip(title)))) + '╮', t.line));
-    const pic = Sprite.picture(this.frame % 14 === 0 ? PIP_BLINK : PIP, PIP_SMALL, INK, { bg: t.bg });
+    lines.push(this.p('╭─', t.line) + title + this.p('─'.repeat(Math.max(0, W - 3 - A.width(A.strip(title)))) + '╮', t.line));
+    const pic = Sprite.picture(this.frame % 14 === 13 ? PIP_BLINK : PIP, PIP_SMALL, INK, { bg: t.bg });
     const right = [];
     right.push(this.p('YOUR DICE PCS', t.accent2, { bold: true }));
     if (!this.c.pcs.length) right.push(this.p('None yet. Pair one with its code (on the PC: DiceLink).', t.dim));
