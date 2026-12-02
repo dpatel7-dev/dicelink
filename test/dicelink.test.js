@@ -65,9 +65,9 @@ function fakeHub() {
     if (u.pathname === '/dice/link/ice') return send({ ice: [] });
     const m = u.pathname.match(/^\/dice\/link\/([0-9a-f]{32})\/(send|recv|state|wake)$/);
     if (!m) { res.writeHead(404); return res.end('{}'); }
-    const box = boxes[m[1]] || (boxes[m[1]] = { msgs: [], on: true });
-    if (m[2] === 'state') return send({ on: box.on, seen: 1, wake: false, helpers: 0 });
-    if (m[2] === 'wake') return send({ ok: true });
+    const box = boxes[m[1]] || (boxes[m[1]] = { msgs: [], on: true, asleep: !!srv.asleep });
+    if (m[2] === 'state') { const st = { on: box.on, asleep: !!box.asleep, seen: 1, wake: !!box.rang, helpers: 0 }; if (box.rang && box.asleep && ++box.looks > 1) box.asleep = false; return send(st); }
+    if (m[2] === 'wake') { box.rang = true; box.looks = 0; srv.rings = (srv.rings || 0) + 1; return send({ ok: true }); }
     if (m[2] === 'recv') { const me = u.searchParams.get('me'), after = +u.searchParams.get('after'); return send({ n, on: box.on, msgs: box.msgs.filter((x) => x.to === me && x.n > after) }); }
     let body = '';
     req.on('data', (c) => { body += c; });
@@ -107,6 +107,17 @@ test('a connection: the offer goes in sealed, the answer comes back', async () =
   link.close();
   await new Promise((ok) => setTimeout(ok, 200));
   assert.strictEqual(srv.byes, 1);
+  srv.close();
+});
+
+test('a PC that is only "off" like a TV gets its doorbell rung, and wakes', async () => {
+  const srv = await fakeHub();
+  srv.asleep = true; // the PC says hello, but its screen is off
+  const link = new Link({ name: 'PC', code: S.formatCode(crypto.randomBytes(16)) }, { hub: `http://127.0.0.1:${srv.address().port}` });
+  const st = await link.status();
+  assert.deepStrictEqual([st.on, st.asleep], [true, true]);
+  assert.ok(await link.wake(20000));
+  assert.strictEqual(srv.rings, 1);
   srv.close();
 });
 

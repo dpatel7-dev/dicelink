@@ -46,7 +46,7 @@ async function list(c) {
     let st = null;
     try { st = await new Link(pc, { hub: Store.hub() }).status(); } catch (e) { st = { error: e.message }; }
     const mark = st.error ? A.paint('!', { fg: '#ff6f7d' }) : st.on ? A.paint('●', { fg: '#59d499' }) : A.paint('○', { dim: true });
-    say(`  ${mark} ${pc.name.padEnd(20)} ${st.error ? st.error : st.on ? 'on now' : 'off or asleep'}`);
+    say(`  ${mark} ${pc.name.padEnd(20)} ${st.error ? st.error : st.on && st.asleep ? 'off like a TV (w wakes it)' : st.on ? 'on now' : 'off'}`);
   }
   say('');
 }
@@ -54,12 +54,12 @@ async function list(c) {
 async function wake(pc) {
   const link = new Link(pc, { hub: Store.hub() });
   const st = await link.status();
-  if (st.on) { say(`  ${pc.name} is already on.`); return true; }
-  say(`  Ringing ${pc.name}'s doorbell…`);
+  if (st.on && !st.asleep) { say(`  ${pc.name} is already on.`); return true; }
+  say(st.on ? `  ${pc.name} is off like a TV. Ringing its doorbell…` : `  Ringing ${pc.name}'s doorbell…`);
   let told = false;
   link.on('waking', (w) => {
     if (w.helpers && !told) { told = true; say('  A Dice device at home heard it. Waiting for the PC…'); }
-    if (!w.helpers && w.waited > 30000 && !told) { told = true; say('  Nothing at home has answered yet. A Dice device left on at home (with DiceLink\'s "Help wake" on) wakes the PC.'); }
+    if (!w.helpers && w.waited > 30000 && !told) { told = true; say(st.on ? '  It hasn\'t answered yet. Is DiceLink still on there?' : '  Nothing at home has answered yet. A PC that was shut down all the way needs a Dice device left on at home (your Raspberry Pi, with DiceLink\'s "Help wake" on) to wake it. A Raspberry Pi can only wake from "Turn off", not from "Shut down completely".'); }
   });
   const ok = await link.wake();
   say(ok ? `  ${pc.name} is on.` : `  ${pc.name} didn't wake up. Try again, or turn it on by hand.`);
@@ -69,7 +69,7 @@ async function wake(pc) {
 async function connect(pc, c) {
   const link = new Link(pc, { hub: Store.hub(), quality: c.quality });
   const st = await link.status();
-  if (!st.on && !(await wake(pc))) return;
+  if ((!st.on || st.asleep) && !(await wake(pc))) return;
   link.on('state', (s, more) => {
     const words = { asking: `  Saying hello to ${pc.name}…`, waiting: `  ${pc.name} is asking the person there…`, connected: `  Connected. ${pc.name} is in the window that opened. Ctrl+C here disconnects.`, refused: `  ${pc.name} said no${more.why ? ': ' + more.why : '.'}`, failed: `  It didn't connect${more.why ? ': ' + more.why : '.'}`, closed: '  Disconnected.' };
     if (words[s]) say(words[s]);

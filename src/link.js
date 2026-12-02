@@ -53,7 +53,8 @@ class Link extends EventEmitter {
     let rang = Date.now();
     while (!this.closed && Date.now() < until) {
       const s = await this.relay.state(this.id).catch(() => null);
-      if (s && s.on) return true;
+      // on, and awake (a PC that's only "off" like a TV still says hello, with asleep: true)
+      if (s && s.on && !s.asleep) return true;
       this.emit('waking', { helpers: s ? s.helpers : 0, waited: Date.now() - (until - wait) });
       // ring again now and then (the doorbell rings for a couple of minutes each time)
       if (Date.now() - rang > 100000) { rang = Date.now(); this.relay.wake(this.id).catch(() => {}); }

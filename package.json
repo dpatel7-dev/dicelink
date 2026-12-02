@@ -1,6 +1,6 @@
 {
   "name": "dicelink",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Turn on your Dice PC at home and use it from your laptop, anywhere in the world: a sharp, fast picture in its own window, with your keyboard and mouse.",
   "bin": { "dicelink": "bin/dicelink.js" },
   "scripts": { "test": "node --test", "start": "node bin/dicelink.js" },

@@ -5,10 +5,10 @@ The picture opens in a window of its own (sharp text, smooth movement, sound too
 keyboard and mouse work on the PC as if you were sitting at it.
 
 ```
-╭─ dicelink 1.0.0 ───────────────────────────────────────╮
+╭─ dicelink 1.1.0 ───────────────────────────────────────╮
 │   (Ping)     YOUR DICE PCS                               │
 │             › ● Living room PC   on now                 │
-│               ○ Desk PC          off or asleep          │
+│               ○ Desk PC          off                    │
 │               + Pair a Dice PC                          │
 ╰─────────────────────────────────────────────────────────╯
  ↑↓ pick · enter connect · w wake · p pair · x forget · q quit
