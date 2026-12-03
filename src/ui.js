@@ -145,7 +145,8 @@ class UI {
       const woke = await this.wake(pc);
       if (!woke) return;
     }
-    const link = new Link(pc, { hub: Store.hub(), quality: this.c.quality });
+    const link = new Link(pc, { hub: Store.hub(), quality: this.c.quality, others: this.c.pcs.filter((p) => p !== pc), prefs: this.c.prefs });
+    link.on('prefs', (p) => { this.c.prefs = p; Store.save(this.c); });
     this.link = link; this.mode = 'busy'; this.busy = 'Opening the window…';
     const words = { opening: 'Opening the window…', asking: 'Saying hello to ' + pc.name + '…', waiting: pc.name + ' is asking the person there…', answered: 'Opening a direct line…',
       connected: 'Connected. ' + pc.name + ' is in the window that opened. Press d here to disconnect.', refused: pc.name + ' said no.', failed: 'It didn’t connect.', closed: 'Disconnected.', quiet: pc.name + ' isn’t answering yet…' };

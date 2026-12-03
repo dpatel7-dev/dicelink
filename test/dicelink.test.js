@@ -110,6 +110,41 @@ test('a connection: the offer goes in sealed, the answer comes back', async () =
   srv.close();
 });
 
+test('one window, all your Dice devices: each has its own line, and the window remembers its settings', async () => {
+  const srv = await fakeHub();
+  const a = crypto.randomBytes(16), b = crypto.randomBytes(16);
+  srv.key = S.linkKey(b);   // (the pretend hub answers with this key: the second device's)
+  const saved = [];
+  const link = new Link({ name: 'Living room Pi', code: S.formatCode(a) }, { hub: `http://127.0.0.1:${srv.address().port}`, others: [{ name: 'Desk PC', code: S.formatCode(b) }, { name: 'Broken', code: 'nope' }], prefs: { side: { 'Desk PC': 'left' } } });
+  link.on('prefs', (p) => saved.push(p));
+  link.ice = [];
+  await link.serve(0);
+  const base = `http://127.0.0.1:${link.port}/${link.token}/`;
+  const post = async (route, body) => (await fetch(base + route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  // the page knows them all (a bad code is left out), and its own settings
+  const page = await (await fetch(base)).text();
+  const cfg = JSON.parse(page.match(/var C = (\{.*?\});/)[1]);
+  assert.deepStrictEqual(cfg.devices.map((d) => d.name), ['Living room Pi', 'Desk PC']);
+  assert.strictEqual(cfg.prefs.side['Desk PC'], 'left');
+  const dv = await (await fetch(base + 'api/devices')).json();
+  assert.deepStrictEqual(dv.devices.map((d) => [d.d, d.on]), [[0, true], [1, true]]);
+  // an offer for the second device goes to its mailbox, sealed with its code
+  const r = await post('api/offer', { d: 1, sdp: 'v=0 desk' });
+  assert.deepStrictEqual([r.ok, r.sdp], [true, 'answer-for:v=0 desk']);
+  // the switcher's settings come back to be kept
+  await post('api/prefs', { prefs: { side: { 'Desk PC': 'above' }, capture: { 'Living room Pi': 'USB Video' } } });
+  assert.strictEqual(saved.pop().capture['Living room Pi'], 'USB Video');
+  // the window closing ends them all
+  let closed = false;
+  link.on('state', (st) => { if (st === 'closed') closed = true; });
+  await post('api/gone', {});
+  assert.ok(closed);
+  await new Promise((ok) => setTimeout(ok, 200));
+  assert.strictEqual(srv.byes, 1);   // (only the one that had said hello)
+  link.close();
+  srv.close();
+});
+
 test('a PC that is only "off" like a TV gets its doorbell rung, and wakes', async () => {
   const srv = await fakeHub();
   srv.asleep = true; // the PC says hello, but its screen is off

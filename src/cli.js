@@ -67,11 +67,13 @@ async function wake(pc) {
 }
 
 async function connect(pc, c) {
-  const link = new Link(pc, { hub: Store.hub(), quality: c.quality });
+  // (all your other Dice devices are in the same window: Ctrl + Alt + Space switches)
+  const link = new Link(pc, { hub: Store.hub(), quality: c.quality, others: c.pcs.filter((p) => p !== pc), prefs: c.prefs });
+  link.on('prefs', (p) => { c.prefs = p; Store.save(c); });
   const st = await link.status();
   if ((!st.on || st.asleep) && !(await wake(pc))) return;
   link.on('state', (s, more) => {
-    const words = { asking: `  Saying hello to ${pc.name}…`, waiting: `  ${pc.name} is asking the person there…`, connected: `  Connected. ${pc.name} is in the window that opened. Ctrl+C here disconnects.`, refused: `  ${pc.name} said no${more.why ? ': ' + more.why : '.'}`, failed: `  It didn't connect${more.why ? ': ' + more.why : '.'}`, closed: '  Disconnected.' };
+    const words = { asking: `  Saying hello to ${pc.name}…`, waiting: `  ${pc.name} is asking the person there…`, connected: `  Connected. ${pc.name} is in the window that opened (Ctrl+Alt+Space there switches devices). Ctrl+C here disconnects.`, refused: `  ${pc.name} said no${more.why ? ': ' + more.why : '.'}`, failed: `  It didn't connect${more.why ? ': ' + more.why : '.'}`, closed: '  Disconnected.' };
     if (words[s]) say(words[s]);
     if (s === 'closed') setTimeout(() => process.exit(0), 300);
   });

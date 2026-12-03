@@ -5,7 +5,7 @@ The picture opens in a window of its own (sharp text, smooth movement, sound too
 keyboard and mouse work on the PC as if you were sitting at it.
 
 ```
-╭─ dicelink 1.1.0 ───────────────────────────────────────╮
+╭─ dicelink 1.2.0 ───────────────────────────────────────╮
 │   (Ping)     YOUR DICE PCS                               │
 │             › ● Living room PC   on now                 │
 │               ○ Desk PC          off                    │
@@ -49,6 +49,16 @@ dicelink connect             # straight in (it's woken up first if it's off)
 dicelink wake                # just turn it on
 dicelink list                # which are on
 ```
+
+**Switch devices:** press **Ctrl + Alt + Space** in the window (or click the name in its bar). Every Dice device you've
+paired is there, and so is this computer. Each one stays connected, so switching back is instant.
+
+**Control, like Deskflow:** in the switcher, choose **Control** to use a device on its own screen (the TV next to you)
+with this computer's mouse and keyboard. No picture comes over, so it's quick on any Wi-Fi. Push the mouse off the side
+that faces this computer to come back (set which side in the switcher), or press Ctrl + Alt + Space. No admin password needed.
+
+**The picture through a cable:** plug the device's HDMI into a **USB HDMI capture adapter** on this computer, then pick it as
+the device's **Picture** in the switcher. (A computer's own HDMI port only sends a picture out, so it needs the adapter.)
 
 In the window: move the pointer to the top for the bar. **Sharp** for reading, **Smooth** for videos and
 games, **Saver** on slow Wi-Fi. The keyboard button has keys your laptop keeps for itself (the Dice key,
