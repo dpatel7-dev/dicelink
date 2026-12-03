@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- **When the line doesn't open, it says why:** which ways each end offered (on this network, over the internet, through the relay), whether the relay is missing, and what to try. It gives up after 30 seconds instead of saying "Opening a direct line for the picture" for ever.
+- With DiceOS 2.11.1, a Dice device at home gives its real address on the home network, so the line opens on Wi-Fi that hides ".local" names.
+
 ## 1.2.0
 
 - **All your Dice devices in one window, and a switcher.** Press **Ctrl + Alt + Space** in the DiceLink window (or click the name in its bar) to switch between this computer and each Dice device you've paired: your Pi, your PC. Each one keeps its own line open, so switching back is instant, and only the one you're looking at sends its picture.

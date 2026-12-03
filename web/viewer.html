@@ -293,12 +293,21 @@
       pc.onconnectionstatechange = function () {
         var st = pc.connectionState;
         if (st === 'connected') {
-          sess.live = true;
+          sess.live = true; sess.everLive = true;
           tell('state', { d: i, state: 'connected' });
           if (i === cur) { step(4); arrive(); }
           picture();
         }
-        if (st === 'failed') { sess.live = false; if (i === cur) { if (mode === 'control') leaveControl(false); fail('The line dropped', 'The connection to ' + dev.name + ' was lost. Check your internet, then try again.'); } }
+        if (st === 'failed') {
+          sess.live = false;
+          var was = sess.everLive;
+          why(pc, dev.name).then(function (text) {
+            if (i !== cur) { toast(dev.name + ': the line ' + (was ? 'dropped' : 'didn\'t open')); return; }
+            if (mode === 'control') leaveControl(false);
+            if (was) fail('The line dropped', 'The connection to ' + dev.name + ' was lost. Check your internet, then try again.');
+            else fail('The line to ' + dev.name + ' didn\'t open', text);
+          });
+        }
         if (st === 'disconnected' && i === cur) toast('Connection is shaky…');
       };
       return pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return waitIce(pc); }).then(function () {
@@ -310,11 +319,43 @@
         if (r.name) dev.name = r.name;
         if (r.screen && r.screen[0] > 0) { sess.screen = r.screen; if (i === cur && mode === 'control') { rw = r.screen[0]; rh = r.screen[1]; } }
         paintName();
+        // (a line that hasn't opened in 30 seconds won't: say why, rather than "Opening…" for ever)
+        setTimeout(function () {
+          if (sess.live || dev.sess !== sess || pc.connectionState === 'failed' || pc.connectionState === 'closed') return;
+          why(pc, dev.name).then(function (text) {
+            if (sess.live || dev.sess !== sess) return;
+            try { pc.close(); } catch (e) { /* gone */ }
+            if (i === cur) fail('The line to ' + dev.name + ' didn\'t open', text); else toast(dev.name + ': the line didn\'t open');
+          });
+        }, 30000);
         return pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
       });
     }).catch(function (e) { if (i === cur) fail('Couldn\'t connect', String(e && e.message || e)); });
   }
   $('again').onclick = function () { connect(cur < 0 ? 0 : cur); };
+  // Why a line didn't open: the ways each end said it could be reached, in words, and what to try.
+  function why(pc, name) {
+    return pc.getStats().then(function (r) {
+      var mine = {}, theirs = {};
+      r.forEach(function (x) {
+        var o = x.type === 'local-candidate' ? mine : x.type === 'remote-candidate' ? theirs : null;
+        if (!o) return;
+        o[x.candidateType] = true;
+        if (x.candidateType === 'host' && /\.local$/.test(x.address || '')) o.hidden = true;
+      });
+      var ways = function (o) {
+        var w = [];
+        if (o.host) w.push(o.hidden ? 'on this network, by a hidden name' : 'on this network');
+        if (o.srflx || o.prflx) w.push('over the internet');
+        if (o.relay) w.push('through the relay');
+        return w.length ? w.join(', ') : 'no way at all';
+      };
+      var t = 'This computer offered ' + ways(mine) + '; ' + name + ' offered ' + ways(theirs) + '. ';
+      if (!mine.relay && !theirs.relay) t += 'Neither had the relay, which gets through networks that block direct lines (the website hasn\'t got one working). ';
+      if (theirs.hidden || (!theirs.host && !theirs.srflx)) t += 'Update DiceOS on ' + name + ' (2.11.1 or newer shares its real address at home). ';
+      return t + 'If both are at home, check they\'re on the same Wi-Fi, not a guest network.';
+    }).catch(function () { return 'The two couldn\'t reach each other. Check both are online, then try again.'; });
+  }
 
   // this window on a device: its picture (from the line, or the capture adapter), its name, its colour
   function paintName() {
